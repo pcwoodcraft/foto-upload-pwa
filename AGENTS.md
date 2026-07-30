@@ -1,8 +1,10 @@
 # AGENTS.md — PCW Foto-upload (PWA)
 
 Mobile web app (PWA) for uploading assembly/workshop photos to project folders
-on the company Shared Drive. Backend is the same GAS API as the manager:
-`../woodworking-manager-gas/` (auth via `UPLOAD_KEY`; PhotoUpload.js, SocialPosts.js).
+on the company Shared Drive. Auth via `UPLOAD_KEY`.
+Requests go to the old Apps Script `/exec` URL, which **proxies to the Supabase edge function**
+(`../woodworking-manager-api/`); the edge function delegates the Drive work back to the Google
+worker (`../woodworking-manager-gas/src/PhotoUpload.js`, `SocialPosts.js`).
 Live at https://pcwoodcraft.github.io/foto-upload-pwa/
 Live overview: `../woodworking-manager-stav-a-plan.md`.
 
@@ -14,10 +16,11 @@ Live overview: `../woodworking-manager-stav-a-plan.md`.
   that's a bug to report, not a pattern to follow.
 - **Pushing to `main` deploys to production** (GitHub Actions → GitHub Pages,
   secrets injected at build time). Commit to `main` only when `npm run build` passes.
-- **The API allows only the whitelisted upload actions** (`UPLOAD_ACTIONS` in
-  `../woodworking-manager-gas/src/Actions.js`). New data needs = backend change
-  + whitelist approval first. This app uses the nested `{ uploadKey, action, payload }`
-  envelope (like the web manager, unlike the workshop app's flat body).
+- **The API allows only the whitelisted upload actions** — `UPLOAD_ACTIONS` in
+  `../woodworking-manager-api/supabase/functions/api/perm/permMap.ts` (**not** in the old GAS
+  repo). New data needs = backend change + whitelist approval first. This app uses the nested
+  `{ uploadKey, action, payload }` envelope (like the web manager, unlike the workshop app's
+  flat body).
 - **The two-phase upload flow is deliberate** (`src/uploadQueue.js`): the original
   goes straight to Drive via a resumable session URL (PUT), with a base64 fallback
   through GAS when the session or PUT fails; then a watermarked web version
@@ -26,8 +29,8 @@ Live overview: `../woodworking-manager-stav-a-plan.md`.
 - **PWA specifics:** `vite-plugin-pwa` with `registerType: 'autoUpdate'`;
   `base`/`scope`/`start_url` are `/foto-upload-pwa/` (GitHub Pages subfolder) —
   don't change them. Users may have a stale service worker for one load after deploy.
-- **Uploader identity** = 6-digit code verified server-side (`verifyUploaderCode`,
-  sheet `Uploaders`) + `deviceId`. Codes never leave the server.
+- **Uploader identity** = 6-digit code verified server-side (`verifyUploaderCode`, table
+  `uploaders` in Supabase) + `deviceId`. Codes never leave the server.
 - **`Content-Type: text/plain` is intentional** (Apps Script can't handle CORS preflight).
 
 ## Commands
